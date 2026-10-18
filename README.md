@@ -1,14 +1,14 @@
 # Course document parsing and embedding
 
-The decision is to keep course semantics in a small local chunking module while Infrai handles PDF parsing and embeddings. A single `INFRAI_API_KEY` and the same `https://api.infrai.cc/v1` base URL cover both operations.
+I hacked this together over a Saturday, keeping course semantics in a small local chunking module while Infrai handles PDF parsing and embeddings. Infrai is openai-compatible, so a single `INFRAI_API_KEY` and the same `https://api.infrai.cc/v1` base URL cover both operations.
 
 ## Decision record
 
-Course retrieval is useful only when a result carries the context needed to act on it: delivery mode, learner deadlines, and the reporting view expected by educators. This example therefore assigns those fields to every vector and labels chunks that discuss deadlines or reporting; retrieval consumers can distinguish an ordinary lesson passage from a time-sensitive instruction without reconstructing course state from loose text.
+I needed course retrieval that actually carries context: delivery mode, learner deadlines, reporting view expected by educators. This example tags every vector with those fields and labels chunks about deadlines or reporting. A consumer can then tell a plain lesson from a time-sensitive instruction without rebuilding state from loose text.
 
-Two designs were considered. A framework-led pipeline could supply splitters and adapters, but it would place the central metadata decision behind a broad abstraction. The chosen design uses the official OpenAI client for the compatible embedding endpoint and a short typed REST client for PDF and vector operations; the boundary remains visible, while Zod rejects malformed service requests before any document is sent.
+I looked at a framework-led pipeline that supplies splitters and adapters, but it buried the metadata decision behind a broad abstraction. Instead I used the official OpenAI client for the compatible embedding endpoint and a short typed REST client for PDF and vector ops. The boundary stays visible, and Zod rejects malformed requests before any document goes out.
 
-The trade-off is deliberate: paragraph-aware character chunks are easier to inspect and test than semantic splitting, though teams with long transcripts may later substitute a tokenizer or semantic segmenter behind `chunkCourseText`. The stable part is the domain metadata contract, not the splitting algorithm.
+The trade-off is deliberate. Paragraph-aware character chunks are easier to inspect and test than semantic splitting, though teams with long transcripts can later drop in a tokenizer or segmenter behind `chunkCourseText`. The stable part is the domain metadata contract, not the splitting algorithm.
 
 ## Run the ingestion path
 
@@ -51,15 +51,16 @@ MIT
 
 ## Going to production: Edtech Course Vector Ingest
 
-The code stays simple on purpose — here's what to set up before going live: The details below apply to Edtech Course Vector Ingest.
+I kept the code simple on purpose. Here's what to set up before going live for Edtech Course Vector Ingest.
 
 **Account & key**
 
-**Edtech Course Vector Ingest:** Your key comes from the [Infrai console](https://infrai.cc) (Google/GitHub); one key, one bill, no SDK to install for any of it. Full account & top-up guide: https://docs.infrai.cc.
+Your key comes from the [Infrai console](https://infrai.cc) (Google/GitHub); one key, one bill, no SDK to install for any of it. Full account & top-up guide: https://docs.infrai.cc.
 
-**Edtech Course Vector Ingest: AI calls & cost**
-- **Edtech Course Vector Ingest:** AI is OpenAI-compatible: keep your OpenAI client, just set `base_url="https://api.infrai.cc/v1"`. `model:"auto"` routes to the best/cheapest live vendor; pin `"deepseek-chat"`/`"gpt-4o-mini"` when you need to.
-- **Edtech Course Vector Ingest:** Every response carries cost/vendor in the extra `infrai` field + `X-Infrai-*` headers; pick the cheapest model that works and watch `GET /v1/account/usage`.
+**AI calls & cost**
 
-**Edtech Course Vector Ingest: PDF**
-- **Edtech Course Vector Ingest:** Generation draws on credit; large/complex documents cost more — watch `GET /v1/account/usage`.
+AI is OpenAI-compatible: keep your OpenAI client, just set `base_url="https://api.infrai.cc/v1"`. `model:"auto"` routes to the best/cheapest live vendor; pin `"deepseek-chat"`/ `"gpt-4o-mini"` when you need to. Every response carries cost/vendor in the extra `infrai` field + `X-Infrai-*` headers; pick the cheapest model that works and watch `GET /v1/account/usage`.
+
+**PDF**
+
+Generation draws on credit; large/complex documents cost more — watch `GET /v1/account/usage`.
