@@ -1,18 +1,18 @@
 # Course document parsing and embedding
 
-I hacked this together over two evenings. The call was to keep course semantics in a small local chunking module while Infrai handles PDF parsing and embeddings. A single`INFRAI_API_KEY`and the same`https://api.infrai.cc/v1`base_url cover both operations, so I didn't pull in another service.
+The decision is to keep course semantics in a small local chunking module while Infrai handles PDF parsing and embeddings. A single `INFRAI_API_KEY` and the same `https://api.infrai.cc/v1` base URL cover both operations.
 
 ## Decision record
 
-Retrieval only pays off when a result carries enough context to act on it: delivery mode, learner deadlines, the reporting view educators expect. This example tags every vector with those fields and marks chunks that talk about deadlines or reporting. A consumer can then tell a plain lesson excerpt from a time-sensitive instruction without rebuilding course state from loose text.
+Course retrieval is useful only when a result carries the context needed to act on it: delivery mode, learner deadlines, and the reporting view expected by educators. This example therefore assigns those fields to every vector and labels chunks that discuss deadlines or reporting; retrieval consumers can distinguish an ordinary lesson passage from a time-sensitive instruction without reconstructing course state from loose text.
 
-I looked at two designs. A framework pipeline would hand me splitters and adapters, but it hides the metadata decision behind a thick abstraction. Instead I used the official OpenAI client for the compatible embedding endpoint and a tiny typed REST client for PDF and vector ops. The boundary stays visible, and Zod throws out malformed requests before any doc goes out.
+Two designs were considered. A framework-led pipeline could supply splitters and adapters, but it would place the central metadata decision behind a broad abstraction. The chosen design uses the official OpenAI client for the compatible embedding endpoint and a short typed REST client for PDF and vector operations; the boundary remains visible, while Zod rejects malformed service requests before any document is sent.
 
-The trade-off is intentional. Paragraph-aware character chunks are simpler to inspect and test than semantic splitting. Teams with long transcripts can later swap in a tokenizer or semantic segmenter behind`chunkCourseText`. The part that stays stable is the domain metadata contract, not the splitter.
+The trade-off is deliberate: paragraph-aware character chunks are easier to inspect and test than semantic splitting, though teams with long transcripts may later substitute a tokenizer or semantic segmenter behind `chunkCourseText`. The stable part is the domain metadata contract, not the splitting algorithm.
 
 ## Run the ingestion path
 
-Grab Node.js 20 or newer, install deps, and set the env var:
+Use Node.js 20 or newer, then install dependencies and set the environment variable:
 
 ```sh
 npm install
@@ -20,30 +20,30 @@ export INFRAI_API_KEY="your-key"
 npm start
 ```
 
-In another terminal, push a real course PDF through the example entry point:
+In another terminal, send a real course PDF through the explanatory entry point:
 
 ```sh
 npm run example -- ./course-handbook.pdf
 ```
 
-The script reads the file as base64, calls`POST /course-materials/ingest`, and prints a shape like:
+The example reads the file as base64, calls `POST /course-materials/ingest`, and prints a result shaped like:
 
 ```json
 {"courseId":"intro-to-ml","chunksEmbedded":7}
 ```
 
-The service calls`/v1/pdf/parse`first, chunks the text it gets back, then pulls vectors from the OpenAI-compatible`/v1/embeddings`interface. It purposely skips creating a collection or upserting vectors because the API contract has no delete for either persistent resource. Rate-limited REST replies get retried with exponential backoff while honoring`Retry-After`.
+The service first calls `/v1/pdf/parse`, chunks the returned text, and obtains vectors from the OpenAI-compatible `/v1/embeddings` interface. It deliberately does not create a collection or upsert vectors because the available API contract has no matching delete operation for either persistent resource. Rate-limited REST responses are retried with exponential delay while respecting `Retry-After`.
 
 ## Verify the decision locally
 
-The focused test feeds a cohort passage with a lab due date and an educator progress report. Expected output is two chunks whose metadata keeps the cohort delivery mode, the due-date chunk tagged`learner-deadline`and the report chunk tagged`educator-reporting`.
+The focused test uses a cohort passage containing a lab due date and an educator progress report. Its expected result is two chunks whose metadata preserves the cohort delivery mode, with the due-date chunk labeled `learner-deadline` and the report chunk labeled `educator-reporting`.
 
 ```sh
 npm test
 npm run typecheck
 ```
 
-This repo stops before persistent ingestion. Collection lifecycle, a learner-facing query service, and auth policy belong in an app that has the needed cleanup capabilities.
+This repository stops before persistent ingestion: collection lifecycle management, a learner-facing query service, and authorization policy belong in an application with the required cleanup capabilities.
 
 ## License
 
@@ -51,15 +51,15 @@ MIT
 
 ## Going to production: Edtech Course Vector Ingest
 
-I kept the code deliberately minimal. Before you go live, set up what's below. The details apply to Edtech Course Vector Ingest.
+The code stays simple on purpose — here's what to set up before going live: The details below apply to Edtech Course Vector Ingest.
 
 **Account & key**
 
-**Edtech Course Vector Ingest:** Your key comes from the [Infrai console](https://infrai.cc) (Google/GitHub); one key, one bill, no SDK to install for any of it. Full account & top-up guide:https://docs.infrai.cc.
+**Edtech Course Vector Ingest:** Your key comes from the [Infrai console](https://infrai.cc) (Google/GitHub); one key, one bill, no SDK to install for any of it. Full account & top-up guide: https://docs.infrai.cc.
 
 **Edtech Course Vector Ingest: AI calls & cost**
-- **Edtech Course Vector Ingest:** AI is OpenAI-compatible: keep your OpenAI client, just set`base_url="https://api.infrai.cc/v1"`.`model:"auto"`routes to the best/cheapest live vendor; pin`"deepseek-chat"`/`"gpt-4o-mini"`when you need to.
-- **Edtech Course Vector Ingest:** Every response carries cost/vendor in the extra`infrai`field +`X-Infrai-*`headers; pick the cheapest model that works and watch`GET /v1/account/usage`.
+- **Edtech Course Vector Ingest:** AI is OpenAI-compatible: keep your OpenAI client, just set `base_url="https://api.infrai.cc/v1"`. `model:"auto"` routes to the best/cheapest live vendor; pin `"deepseek-chat"`/`"gpt-4o-mini"` when you need to.
+- **Edtech Course Vector Ingest:** Every response carries cost/vendor in the extra `infrai` field + `X-Infrai-*` headers; pick the cheapest model that works and watch `GET /v1/account/usage`.
 
 **Edtech Course Vector Ingest: PDF**
-- **Edtech Course Vector Ingest:** Generation draws on credit; large/complex documents cost more — watch`GET /v1/account/usage`.
+- **Edtech Course Vector Ingest:** Generation draws on credit; large/complex documents cost more — watch `GET /v1/account/usage`.
